@@ -1,66 +1,66 @@
-# 动手学大模型：大模型知识编辑
-导读: 语言模型的编辑方法和工具
-> 想操控语言模型在对指定知识的记忆？让我们选择合适的编辑方法，对特定知识进行编辑，并将对编辑后的模型进行验证！
+# Dive into LLMs: Knowledge Editing for Large Language Models
+Guide: Editing methods and tools for language models
+> Want to control what a language model remembers about specific knowledge? Let's pick a suitable editing method, edit specific knowledge, and verify the edited model!
 
-## 1. 本教程目标：
+## 1. Goals of this tutorial:
 
-- 熟悉使用EasyEdit工具包
-- 掌握语言模型的编辑方法（最简）
-- 了解不同类型的编辑方法的选型和应用场景
+- Get familiar with the EasyEdit toolkit
+- Master language model editing methods (the simplest ones)
+- Understand how to choose among different types of editing methods and where each applies
 
-## 2. 工作准备：
-### 2.1 了解EasyEdit
+## 2. Preparation:
+### 2.1 Getting to know EasyEdit
 
 https://github.com/zjunlp/EasyEdit
 
-EasyEdit 是一个用于编辑语言模型的 Python 包，如 GPT-J、Llama、GPT-NEO、GPT2、T5等，其目标是针对一个特定的知识有效地改变语言模型的行为，而不会对其他输入的性能产生负面影响，同时易于使用且易于扩展。
+EasyEdit is a Python package for editing language models such as GPT-J, Llama, GPT-NEO, GPT2 and T5. Its goal is to effectively change a language model's behavior on a specific piece of knowledge without negatively affecting performance on other inputs, while being easy to use and easy to extend.
 
-EasyEdit 集成了现有的流行的编辑方法：
+EasyEdit integrates the popular existing editing methods:
 ![](./assets/1.png)
 
-### 2.2 主要框架
+### 2.2 Main framework
 
 ![](./assets/2.png)
-EasyEdit包含一个统一的Editor、Method和Evaluate框架，分别代表编辑场景、编辑技术和评估方法。
-- Editor：描述工作场景，包含待编辑的模型，待编辑的知识，以及其他必要的超参数。
-- Method：所使用的具体知识编辑方法（例如ROME、MEND等）。
-- Evaluate：评估知识编辑性能的指标，包含了可靠性、通用性、局部性、可移植性。
-- Trainer：有些编辑方法需要一定的训练过程，由Trainer模块实现。
-## 3. 安装环境：
+EasyEdit provides a unified framework of Editor, Method and Evaluate, representing the editing scenario, the editing technique and the evaluation method, respectively.
+- Editor: describes the working scenario, including the model to be edited, the knowledge to be edited, and other necessary hyperparameters.
+- Method: the specific knowledge editing method used (e.g., ROME, MEND).
+- Evaluate: metrics for assessing knowledge editing performance, including reliability, generality, locality and portability.
+- Trainer: some editing methods require a training process, which is implemented by the Trainer module.
+## 3. Installing the environment:
 ```
 git clone https://github.com/zjunlp/EasyEdit.git
-（可选）conda create -n EasyEdit python=3.9.7
+(optional) conda create -n EasyEdit python=3.9.7
 cd EasyEdit
 pip install -r requirements.txt
 ```
-## 4. 编辑案例
-> 目标：改变GPT-2-XL的知识记忆，将梅西(Lionel Messi)的职业从足球改成篮球(football->basketball). 
-步骤：
-- 选择编辑方法，准备参数
-- 准备知识编辑的数据
-- 实例化Editor
-- Run！
-下面以ROME方法为例具体介绍：
+## 4. Editing example
+> Goal: change the knowledge stored in GPT-2-XL, switching Lionel Messi's sport from football to basketball (football->basketball). 
+Steps:
+- Choose an editing method and prepare its parameters
+- Prepare the data for knowledge editing
+- Instantiate the Editor
+- Run!
+Below we use the ROME method as an example:
 ### 4.1 ROME
 Jupiter Notebook: [https://colab.research.google.com/drive/1KkyWqyV3BjXCWfdrrgbR-QS3AAokVZbr?usp=sharing#scrollTo=zWfGkNb9FBJQ] 
-- 选择编辑方法，准备参数
-  - 编辑方法选择为ROME，准备ROME和GPT2-XL所需要的参数。
-  - 例如：alg_name: "ROME"，model_name: "./hugging_cache/gpt2-xl"或为本地该模型的路径，"device": 使用的GPU序号
-  - 其余参数可保持默认
+- Choose an editing method and prepare its parameters
+  - Choose ROME as the editing method and prepare the parameters required by ROME and GPT2-XL.
+  - For example: alg_name: "ROME", model_name: "./hugging_cache/gpt2-xl" (or the local path of the model), "device": the index of the GPU to use
+  - The remaining parameters can be left at their defaults
 ![](./assets/3.png)
-- 准备知识编辑的数据
+- Prepare the data for knowledge editing
     ```
     prompts = ['Question:What sport does Lionel Messi play? Answer:'] # x_e
     ground_truth = ['football'] # y
     target_new = ['basketball'] # y_e
     subject = ['Lionel Messi'] 
     ```
-- 实例化Editor，将准备好的参数传入BaseEditor类进行实例化，得到定制的Editor实例。
+- Instantiate the Editor: pass the prepared parameters to the BaseEditor class to obtain a customized Editor instance.
     ```
     hparams = ROMEHyperParams.from_hparams('./hparams/ROME/gpt2-xl.yaml')
     editor=BaseEditor.from_hparams(hparams)
     ```
-- Run! 调用editor的edit方法：
+- Run! Call the editor's edit method:
     ```
     metrics, edited_model, _ = editor.edit(
         prompts=prompts,
@@ -71,13 +71,13 @@ Jupiter Notebook: [https://colab.research.google.com/drive/1KkyWqyV3BjXCWfdrrgbR
     )
     ```
 ![](./assets/4.png)
-> 备注：首次编辑某个模型时会下载Wiki语料，并为该模型计算各层的状态（stats_dir: "./data/stats"）并存下，在后续的每次编辑中复用。因此，首次编辑有所耗时，确保网络通畅的情况下可耐心等待。
-### 4.2 验证与评估
-editor.edit会返回metrics（由EasyEdit的Evaluate模块计算）。形式为：
+> Note: The first time a model is edited, a Wiki corpus is downloaded and the statistics of each layer of the model are computed and saved (stats_dir: "./data/stats"); they are reused in every later edit. The first edit is therefore slow, so please be patient and make sure your network connection is stable.
+### 4.2 Verification and evaluation
+editor.edit returns metrics (computed by EasyEdit's Evaluate module) in the following form:
 ![](./assets/5.png)
-要得到通用性、局部性、可移植性的数值，需要在edit方法中传入用于评估的数据。
+To obtain the generality, locality and portability numbers, you need to pass evaluation data to the edit method.
 
-以局部性为例，会导致edit方法计算局部性的指标，即在locality_inputs上模型回答的正确率。
+Taking locality as an example, passing locality_inputs makes the edit method compute the locality metric, i.e., the model's accuracy on locality_inputs.
 ```
 locality_inputs = {
     'neighborhood':{
@@ -93,7 +93,7 @@ metrics, edited_model, _ = editor.edit(
     keep_original_weight=False
 )
 ```
-或者直接比较前后模型的generte行为。
+Alternatively, directly compare the generate behavior of the model before and after editing.
 ```
 generation_prompts = [
     "Lionel Messi, the",
@@ -113,9 +113,9 @@ post_edit_outputs = edited_model.generate(
     attention_mask=batch['attention_mask'].to('cuda'),
     max_new_tokens=3)
 ```
-## 5. 规模化的编辑（可选）
+## 5. Large-scale editing (optional)
 ### 5.1 Batch edit
-多条数据可以形成并列的列表同时传入edit方法进行batch edit，此时MEMIT为最佳方法。（https://colab.research.google.com/drive/1P1lVklP8bTyh8uxxSuHnHwB91i-1LW6Z）
+Multiple records can be formed into parallel lists and passed to the edit method together for batch edit; MEMIT is the best method in this case. (https://colab.research.google.com/drive/1P1lVklP8bTyh8uxxSuHnHwB91i-1LW6Z)
 ```
 prompts = ['Question:What sport does Lionel Messi play? Answer:',
             'The law in Ikaalinen declares the language']
@@ -123,7 +123,7 @@ ground_truth = ['football', 'Finnish']
 target_new = ['basketball', 'Swedish']
 subject = ['Lionel Messi', 'Ikaalinen']
 ```
-### 5.2 Benchmark上测试
+### 5.2 Testing on benchmarks
 - Counterfact
 - ZsRE
 ```

@@ -1,49 +1,49 @@
-# 动手学大模型：RLHF
+# Hands-on LLMs: RLHF
 
-> 本实验手册翻译并整合了网络资料 [blog](https://newfacade.github.io/notes-on-reinforcement-learning/17-ppo-trl.html) & [trl examples](https://github.com/huggingface/trl/blob/main/examples/notebooks/gpt2-sentiment.ipynb)
+> This lab manual translates and integrates online resources: [blog](https://newfacade.github.io/notes-on-reinforcement-learning/17-ppo-trl.html) & [trl examples](https://github.com/huggingface/trl/blob/main/examples/notebooks/gpt2-sentiment.ipynb)
 
-复现实验配置：单卡 NVDIA A800-SXM4-80GB 占用 10097MiB，训练耗时 35min19s。
+Reproduction setup: a single NVIDIA A800-SXM4-80GB GPU, 10097 MiB of memory used, training time 35min19s.
 
-阅读教程：[slide](./RLHF.pdf)
+Tutorial: [slide](./RLHF.pdf)
 
-notebook：[notebook](./RLHF.ipynb)
+Notebook: [notebook](./RLHF.ipynb)
 
-## PPO 如何运作
-1. Rollout：语言模型根据 query 生成响应。
-2. Evaluation：查询和响应使用函数、模型、人工反馈或它们的某种组合进行评估。此过程应为每个查询/响应对生成一个**标量值**。
-3. Optimization：在优化步骤中，查询/响应对用于计算序列中标记的对数概率。这是通过训练的模型和参考模型完成的。两个输出之间的 KL 散度用作额外的奖励信号，以确保生成的响应不会偏离参考语言模型太远。然后使用 PPO 训练主动语言模型。
+## How PPO Works
+1. Rollout: the language model generates a response from a query.
+2. Evaluation: the query and response are evaluated using a function, a model, human feedback, or some combination of them. This process should produce a **scalar value** for each query/response pair.
+3. Optimization: in the optimization step, the query/response pairs are used to compute the log-probabilities of the tokens in the sequences. This is done with the model being trained and a reference model. The KL divergence between the two outputs is used as an additional reward signal to ensure that the generated responses do not drift too far from the reference language model. The active language model is then trained with PPO.
 <div style="text-align: center">
 <img src='figs/trl1.png' width='600'>
-<p style="text-align: center;"> <b>图:</b> PPO 流程图 </p>
+<p style="text-align: center;"> <b>Figure:</b> PPO workflow </p>
 </div>
 
-# 微调 GPT-2 以生成积极评论  
-> 通过使用 BERT 情感分类器作为奖励函数，优化 GPT-2 以生成积极的 IMDB 电影评论。
+# Fine-Tuning GPT-2 to Generate Positive Reviews  
+> Optimize GPT-2 to generate positive IMDB movie reviews by using a BERT sentiment classifier as the reward function.
 
 <div style="text-align: center">
 <img src='figs/gpt2_bert_training.png' width='600'>
-<p style="text-align: center;"> <b>图：</b> 微调 GPT-2 的实验设置</p>
+<p style="text-align: center;"> <b>Figure:</b> Experimental setup for fine-tuning GPT-2</p>
 </div>
 
-我们微调 GPT-2 以基于 IMDB 数据集生成积极的电影评论。该模型会接收真实评论的开头部分，并需要生成积极的后续内容。为了奖励积极的后续内容，我们使用 BERT 分类器来分析生成句子的情感，并将分类器的输出作为 PPO 训练的奖励信号。
+We fine-tune GPT-2 to generate positive movie reviews based on the IMDB dataset. The model receives the beginning of a real review and must generate a positive continuation. To reward positive continuations, we use a BERT classifier to analyze the sentiment of the generated sentences and use the classifier output as the reward signal for PPO training.
 
-## 实验设置
+## Experimental Setup
 
-### 下载模型和数据
-数据集
+### Download the Models and Data
+Dataset
 ```bash
 export HF_ENDPOINT=https://hf-mirror.com; huggingface-cli download --resume-download stanfordnlp/imdb --local-dir dataset/imdb --repo-type dataset
 ```
-参考模型
+Reference model
 ```bash
 export HF_ENDPOINT=https://hf-mirror.com; huggingface-cli download --resume-download lvwerra/gpt2-imdb --local-dir model/gpt2-imdb
 ```
-奖励模型
+Reward model
 ```bash
 export HF_ENDPOINT=https://hf-mirror.com; huggingface-cli download --resume-download lvwerra/distilbert-imdb --local-dir model/distilbert-imdb
 ```
 
-### 导入依赖项
+### Import Dependencies
 
 
 ```python
@@ -67,7 +67,7 @@ from trl import PPOTrainer, PPOConfig, AutoModelForCausalLMWithValueHead
 from trl.core import LengthSampler
 ```
 
-### 配置
+### Configuration
 
 
 ```python
@@ -87,12 +87,12 @@ import wandb
 wandb.init()
 ```
 
-你可以看到我们加载了一个名为 `gpt2_imdb` 的 GPT-2 模型。该模型在 IMDB 数据集上额外微调了 1 个 epoch，使用的是 Hugging Face 的[脚本](https://github.com/huggingface/transformers/blob/main/examples/legacy/run_language_modeling.py)（无特殊设置）。其余参数主要取自原始论文《[Fine-Tuning Language Models from Human Preferences](https://huggingface.co/papers/1909.08593)》。该模型以及 BERT 模型均可在 Hugging Face 的模型库中获取，具体链接在[这里](https://huggingface.co/models)。
+You can see that we load a GPT-2 model called `gpt2_imdb`. This model was additionally fine-tuned on the IMDB dataset for 1 epoch using the Hugging Face [script](https://github.com/huggingface/transformers/blob/main/examples/legacy/run_language_modeling.py) (no special settings). The remaining parameters are mainly taken from the original paper "[Fine-Tuning Language Models from Human Preferences](https://huggingface.co/papers/1909.08593)". This model and the BERT model are both available on the Hugging Face model hub, linked [here](https://huggingface.co/models).
 
-## 加载数据和模型
+## Load the Data and Models
 
-### 加载 IMDB 数据集  
-IMDB 数据集包含了 50,000 条电影评论，并标注了“积极”/“消极”的情感反馈。我们将 IMDB 数据集加载到一个 DataFrame 中，并筛选出至少 200 个字符的评论。然后，我们对每条文本进行分词，并使用 `LengthSampler` 将其随机截断为指定长度。
+### Load the IMDB Dataset  
+The IMDB dataset contains 50,000 movie reviews annotated with "positive"/"negative" sentiment labels. We load the IMDB dataset into a DataFrame and filter for reviews with at least 200 characters. We then tokenize each text and use a `LengthSampler` to randomly truncate it to a specified length.
 
 
 ```python
@@ -142,8 +142,8 @@ def collator(data):
     return dict((key, [d[key] for d in data]) for key in data[0])
 ```
 
-### 加载预训练的 GPT2 语言模型
-我们加载带有值头（value head）的 GPT2 模型和分词器。我们加载了两次模型；第一个模型用于优化，而第二个模型作为参考，用于计算与初始点的 KL 散度（KL-divergence）。这在 PPO 训练中作为额外的奖励信号，以确保优化后的模型不会偏离原始语言模型太远。
+### Load the Pre-trained GPT-2 Language Model
+We load the GPT-2 model with a value head, together with its tokenizer. We load the model twice: the first copy is optimized, while the second serves as a reference for computing the KL divergence from the starting point. This acts as an additional reward signal in PPO training to ensure that the optimized model does not drift too far from the original language model.
 
 
 ```python
@@ -154,8 +154,8 @@ tokenizer = AutoTokenizer.from_pretrained(config.model_name)
 tokenizer.pad_token = tokenizer.eos_token
 ```
 
-### 初始化 PPOTrainer  
-`PPOTrainer` 负责后续的设备分配和优化：
+### Initialize the PPOTrainer  
+The `PPOTrainer` takes care of device placement and optimization:
 
 
 ```python
@@ -165,8 +165,8 @@ ppo_trainer = PPOTrainer(
 ```
 
 
-### 加载 BERT 分类器  
-我们加载了一个在 IMDB 数据集上微调过的 BERT 分类器。
+### Load the BERT Classifier  
+We load a BERT classifier fine-tuned on the IMDB dataset.
 
 
 ```python
@@ -181,7 +181,7 @@ sentiment_pipe = pipeline(
     Device set to use cuda:0
 
 
-模型输出的是负面类和正面类的 logits。我们将使用正面类的 logits 作为语言模型的奖励信号。
+The model outputs logits for the negative and positive classes. We will use the logits of the positive class as the reward signal for the language model.
 
 
 ```python
@@ -211,8 +211,8 @@ sentiment_pipe(text, **sent_kwargs)
 
 
 
-### 生成设置  
-对于响应生成，我们仅使用采样方法，并确保关闭 top-k 和核采样（nucleus sampling），同时设置一个最小长度。
+### Generation Settings  
+For response generation we use pure sampling only, making sure top-k and nucleus sampling are turned off, and we also set a minimum length.
 
 
 ```python
@@ -225,14 +225,14 @@ gen_kwargs = {
 }
 ```
 
-## 优化模型
+## Optimize the Model
 
-### 训练循环
+### Training Loop
 
-训练循环包括以下主要步骤：
-1. 从策略网络（GPT-2）中获取查询响应  
-2. 从 BERT 中获取查询/响应的情感  
-3. 使用 PPO 优化策略，利用（查询、响应、奖励）三元组  
+The training loop consists of the following main steps:
+1. Get the query responses from the policy network (GPT-2)  
+2. Get the sentiments of the query/response pairs from BERT  
+3. Optimize the policy with PPO using the (query, response, reward) triplets  
 
 
 ```python
@@ -284,16 +284,16 @@ for epoch, batch in enumerate(tqdm(ppo_trainer.dataloader)):
     100%|██████████| 194/194 [35:19<00:00, 10.92s/it]
 
 
-### 训练进展  
-如果你正在使用 Weights & Biases 跟踪训练进展，你应该会看到类似于下图的曲线。查看 wandb.ai 上的交互式示例报告：[链接](https://wandb.ai/huggingface/trl/runs/w9l3110g)。  
+### Training Progress  
+If you are tracking training progress with Weights & Biases, you should see curves similar to the figure below. See the interactive example report on wandb.ai: [link](https://wandb.ai/huggingface/trl/runs/w9l3110g).  
 <div style="text-align: center">
 <img src='figs/gpt2_tuning_progress.png' width='800'>
-<p style="text-align: center;"> <b>图：</b> 训练期间奖励均值的演变 </p>
+<p style="text-align: center;"> <b>Figure:</b> Evolution of the mean reward during training </p>
 </div>  
-可以观察到，经过几次优化步骤后，模型开始生成更积极的输出。  
+You can see that after a few optimization steps, the model starts to generate more positive outputs.  
 
-## 模型检查  
-让我们从 IMDB 数据集中检查一些示例。我们可以使用 `ref_model` 来比较优化后的模型 `model` 与优化前的模型。
+## Model Inspection  
+Let us inspect some examples from the IMDB dataset. We can use `ref_model` to compare the optimized model `model` with the model before optimization.
 
 
 ```python
@@ -502,7 +502,7 @@ df_results
 </table>
 
 
-通过观察生成序列的奖励均值/中位数，我们发现了显著的差异。
+Looking at the mean/median reward of the generated sequences, we see a significant difference.
 
 
 ```python
@@ -528,8 +528,8 @@ display(df_results[["rewards (before)", "rewards (after)"]].median())
     dtype: float64
 
 
-## 保存模型  
-最后，我们保存模型以供后续使用。
+## Save the Model  
+Finally, we save the model for later use.
 
 
 ```python
